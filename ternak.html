@@ -1,0 +1,482 @@
+<!doctype html>
+<html lang="id">
+ <head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Manajemen Peternakan</title>
+  <script src="/_sdk/data_sdk.js"></script>
+  <script src="/_sdk/element_sdk.js"></script>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body {
+      box-sizing: border-box;
+    }
+    
+    * {
+      box-sizing: border-box;
+    }
+  </style>
+  <style>@view-transition { navigation: auto; }</style>
+ </head>
+ <body class="min-h-full">
+  <div id="app" class="min-h-full p-6"></div>
+  <script>
+    const defaultConfig = {
+      warna_latar: "#f0f9ff",
+      warna_kartu: "#ffffff",
+      warna_teks: "#1e293b",
+      warna_tombol_utama: "#0ea5e9",
+      warna_tombol_sekunder: "#64748b",
+      ukuran_font: 16,
+      font_family: "Inter",
+      judul_aplikasi: "Manajemen Peternakan",
+      teks_tombol_tambah: "Tambah Ternak"
+    };
+
+    let ternakData = [];
+    let isFormVisible = false;
+    let editingId = null;
+
+    const dataHandler = {
+      onDataChanged(data) {
+        ternakData = data;
+        renderApp();
+      }
+    };
+
+    async function onConfigChange(config) {
+      const app = document.getElementById('app');
+      if (!app) return;
+
+      const warnaLatar = config.warna_latar || defaultConfig.warna_latar;
+      const warnaKartu = config.warna_kartu || defaultConfig.warna_kartu;
+      const warnaTeks = config.warna_teks || defaultConfig.warna_teks;
+      const warnaTombolUtama = config.warna_tombol_utama || defaultConfig.warna_tombol_utama;
+      const warnaTombolSekunder = config.warna_tombol_sekunder || defaultConfig.warna_tombol_sekunder;
+      const ukuranFont = config.ukuran_font || defaultConfig.ukuran_font;
+      const fontFamily = config.font_family || defaultConfig.font_family;
+
+      document.body.style.backgroundColor = warnaLatar;
+      document.body.style.color = warnaTeks;
+      document.body.style.fontFamily = `${fontFamily}, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif`;
+      document.body.style.fontSize = `${ukuranFont}px`;
+
+      const judulElement = document.getElementById('judul-aplikasi');
+      if (judulElement) {
+        judulElement.textContent = config.judul_aplikasi || defaultConfig.judul_aplikasi;
+        judulElement.style.fontSize = `${ukuranFont * 2}px`;
+        judulElement.style.color = warnaTeks;
+      }
+
+      const tombolTambah = document.getElementById('tombol-tambah');
+      if (tombolTambah) {
+        tombolTambah.textContent = config.teks_tombol_tambah || defaultConfig.teks_tombol_tambah;
+        tombolTambah.style.backgroundColor = warnaTombolUtama;
+        tombolTambah.style.fontSize = `${ukuranFont}px`;
+      }
+
+      const kartuElements = document.querySelectorAll('.kartu-ternak');
+      kartuElements.forEach(kartu => {
+        kartu.style.backgroundColor = warnaKartu;
+        kartu.style.color = warnaTeks;
+      });
+
+      const formKartu = document.getElementById('form-kartu');
+      if (formKartu) {
+        formKartu.style.backgroundColor = warnaKartu;
+        formKartu.style.color = warnaTeks;
+      }
+
+      const allButtons = document.querySelectorAll('button');
+      allButtons.forEach(btn => {
+        if (btn.id === 'tombol-tambah' || btn.classList.contains('btn-simpan')) {
+          btn.style.backgroundColor = warnaTombolUtama;
+        } else if (btn.classList.contains('btn-batal') || btn.classList.contains('btn-hapus')) {
+          btn.style.backgroundColor = warnaTombolSekunder;
+        }
+        btn.style.fontSize = `${ukuranFont * 0.9}px`;
+      });
+
+      const labels = document.querySelectorAll('label');
+      labels.forEach(label => {
+        label.style.fontSize = `${ukuranFont * 0.9}px`;
+        label.style.color = warnaTeks;
+      });
+
+      const inputs = document.querySelectorAll('input, select, textarea');
+      inputs.forEach(input => {
+        input.style.fontSize = `${ukuranFont}px`;
+        input.style.color = warnaTeks;
+      });
+    }
+
+    function renderApp() {
+      const config = window.elementSdk?.config || defaultConfig;
+      const app = document.getElementById('app');
+      
+      app.innerHTML = `
+        <div class="max-w-6xl mx-auto">
+          <header class="mb-8 flex justify-between items-center">
+            <h1 id="judul-aplikasi" class="font-bold">${config.judul_aplikasi || defaultConfig.judul_aplikasi}</h1>
+            <button id="tombol-tambah" class="text-white px-6 py-3 rounded-lg font-semibold shadow-lg hover:opacity-90 transition-opacity">
+              ${config.teks_tombol_tambah || defaultConfig.teks_tombol_tambah}
+            </button>
+          </header>
+
+          <div id="form-container" class="mb-8" style="display: ${isFormVisible ? 'block' : 'none'}">
+            <div id="form-kartu" class="kartu-ternak p-6 rounded-xl shadow-lg">
+              <h2 class="text-xl font-bold mb-4">${editingId ? 'Edit Data Ternak' : 'Tambah Data Ternak Baru'}</h2>
+              <form id="form-ternak" class="space-y-4">
+                <div>
+                  <label for="nama" class="block font-semibold mb-2">Nama/ID Ternak</label>
+                  <input type="text" id="nama" required class="w-full px-4 py-2 border-2 border-gray-300 rounded-lg focus:outline-none focus:border-blue-500">
+                </div>
+                
+                <div>
+                  <label for="jenis" class="block font-semibold mb-2">Jenis Ternak</label>
+                  <select id="jenis" required class="w-full px-4 py-2 border-2 border-gray-300 rounded-lg focus:outline-none focus:border-blue-500">
+                    <option value="">Pilih Jenis</option>
+                    <option value="Sapi">Sapi</option>
+                    <option value="Kambing">Kambing</option>
+                    <option value="Domba">Domba</option>
+                    <option value="Ayam">Ayam</option>
+                    <option value="Bebek">Bebek</option>
+                    <option value="Lainnya">Lainnya</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label for="jumlah" class="block font-semibold mb-2">Jumlah</label>
+                  <input type="number" id="jumlah" required min="1" class="w-full px-4 py-2 border-2 border-gray-300 rounded-lg focus:outline-none focus:border-blue-500">
+                </div>
+
+                <div>
+                  <label for="tanggal_masuk" class="block font-semibold mb-2">Tanggal Masuk</label>
+                  <input type="date" id="tanggal_masuk" required class="w-full px-4 py-2 border-2 border-gray-300 rounded-lg focus:outline-none focus:border-blue-500">
+                </div>
+
+                <div>
+                  <label for="status_kesehatan" class="block font-semibold mb-2">Status Kesehatan</label>
+                  <select id="status_kesehatan" required class="w-full px-4 py-2 border-2 border-gray-300 rounded-lg focus:outline-none focus:border-blue-500">
+                    <option value="Sehat">Sehat</option>
+                    <option value="Sakit">Sakit</option>
+                    <option value="Dalam Perawatan">Dalam Perawatan</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label for="catatan" class="block font-semibold mb-2">Catatan</label>
+                  <textarea id="catatan" rows="3" class="w-full px-4 py-2 border-2 border-gray-300 rounded-lg focus:outline-none focus:border-blue-500"></textarea>
+                </div>
+
+                <div class="flex gap-3 pt-2">
+                  <button type="submit" class="btn-simpan flex-1 text-white px-6 py-3 rounded-lg font-semibold hover:opacity-90 transition-opacity">
+                    ${editingId ? 'Update' : 'Simpan'}
+                  </button>
+                  <button type="button" id="btn-batal" class="btn-batal flex-1 text-white px-6 py-3 rounded-lg font-semibold hover:opacity-90 transition-opacity">
+                    Batal
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+
+          <div id="statistik" class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8">
+            <div class="kartu-ternak p-6 rounded-xl shadow-lg">
+              <div class="text-3xl mb-2">🐄</div>
+              <div class="text-2xl font-bold">${ternakData.length}</div>
+              <div class="text-sm opacity-75">Total Kelompok</div>
+            </div>
+            <div class="kartu-ternak p-6 rounded-xl shadow-lg">
+              <div class="text-3xl mb-2">📊</div>
+              <div class="text-2xl font-bold">${ternakData.reduce((sum, t) => sum + (t.jumlah || 0), 0)}</div>
+              <div class="text-sm opacity-75">Total Ternak</div>
+            </div>
+            <div class="kartu-ternak p-6 rounded-xl shadow-lg">
+              <div class="text-3xl mb-2">💚</div>
+              <div class="text-2xl font-bold">${ternakData.filter(t => t.status_kesehatan === 'Sehat').length}</div>
+              <div class="text-sm opacity-75">Kondisi Sehat</div>
+            </div>
+          </div>
+
+          <div id="daftar-ternak" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            ${ternakData.length === 0 ? `
+              <div class="col-span-full text-center py-12 opacity-50">
+                <div class="text-6xl mb-4">🐮</div>
+                <p class="text-lg">Belum ada data ternak. Klik tombol di atas untuk menambahkan.</p>
+              </div>
+            ` : ternakData.map(ternak => `
+              <div class="kartu-ternak p-6 rounded-xl shadow-lg hover:shadow-xl transition-shadow" data-id="${ternak.__backendId}">
+                <div class="flex justify-between items-start mb-4">
+                  <div>
+                    <h3 class="text-xl font-bold mb-1">${ternak.nama}</h3>
+                    <p class="opacity-75">${ternak.jenis}</p>
+                  </div>
+                  <div class="text-2xl">
+                    ${ternak.jenis === 'Sapi' ? '🐄' : ternak.jenis === 'Kambing' ? '🐐' : ternak.jenis === 'Domba' ? '🐑' : ternak.jenis === 'Ayam' ? '🐔' : ternak.jenis === 'Bebek' ? '🦆' : '🐾'}
+                  </div>
+                </div>
+                
+                <div class="space-y-2 mb-4">
+                  <div class="flex justify-between">
+                    <span class="opacity-75">Jumlah:</span>
+                    <span class="font-semibold">${ternak.jumlah} ekor</span>
+                  </div>
+                  <div class="flex justify-between">
+                    <span class="opacity-75">Tanggal Masuk:</span>
+                    <span class="font-semibold">${new Date(ternak.tanggal_masuk).toLocaleDateString('id-ID')}</span>
+                  </div>
+                  <div class="flex justify-between items-center">
+                    <span class="opacity-75">Status:</span>
+                    <span class="px-3 py-1 rounded-full text-sm font-semibold ${
+                      ternak.status_kesehatan === 'Sehat' ? 'bg-green-100 text-green-800' :
+                      ternak.status_kesehatan === 'Sakit' ? 'bg-red-100 text-red-800' :
+                      'bg-yellow-100 text-yellow-800'
+                    }">
+                      ${ternak.status_kesehatan}
+                    </span>
+                  </div>
+                  ${ternak.catatan ? `
+                    <div class="pt-2 border-t border-gray-200">
+                      <p class="text-sm opacity-75">${ternak.catatan}</p>
+                    </div>
+                  ` : ''}
+                </div>
+
+                <div class="flex gap-2">
+                  <button onclick="editTernak('${ternak.__backendId}')" class="flex-1 bg-blue-500 text-white px-4 py-2 rounded-lg font-semibold hover:opacity-90 transition-opacity">
+                    Edit
+                  </button>
+                  <button onclick="hapusTernak('${ternak.__backendId}')" class="btn-hapus flex-1 text-white px-4 py-2 rounded-lg font-semibold hover:opacity-90 transition-opacity">
+                    Hapus
+                  </button>
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      `;
+
+      document.getElementById('tombol-tambah').addEventListener('click', () => {
+        if (ternakData.length >= 999) {
+          showToast('Batas maksimum 999 data tercapai. Hapus beberapa data terlebih dahulu.');
+          return;
+        }
+        isFormVisible = true;
+        editingId = null;
+        renderApp();
+        document.getElementById('nama').focus();
+      });
+
+      const formTernak = document.getElementById('form-ternak');
+      if (formTernak) {
+        formTernak.addEventListener('submit', handleSubmit);
+        
+        document.getElementById('btn-batal').addEventListener('click', () => {
+          isFormVisible = false;
+          editingId = null;
+          renderApp();
+        });
+
+        if (editingId) {
+          const ternak = ternakData.find(t => t.__backendId === editingId);
+          if (ternak) {
+            document.getElementById('nama').value = ternak.nama;
+            document.getElementById('jenis').value = ternak.jenis;
+            document.getElementById('jumlah').value = ternak.jumlah;
+            document.getElementById('tanggal_masuk').value = ternak.tanggal_masuk;
+            document.getElementById('status_kesehatan').value = ternak.status_kesehatan;
+            document.getElementById('catatan').value = ternak.catatan || '';
+          }
+        }
+      }
+
+      onConfigChange(config);
+    }
+
+    async function handleSubmit(e) {
+      e.preventDefault();
+      
+      const submitButton = e.target.querySelector('button[type="submit"]');
+      const originalText = submitButton.textContent;
+      submitButton.disabled = true;
+      submitButton.textContent = 'Menyimpan...';
+
+      const formData = {
+        id: editingId || `ternak-${Date.now()}`,
+        nama: document.getElementById('nama').value,
+        jenis: document.getElementById('jenis').value,
+        jumlah: parseInt(document.getElementById('jumlah').value),
+        tanggal_masuk: document.getElementById('tanggal_masuk').value,
+        status_kesehatan: document.getElementById('status_kesehatan').value,
+        catatan: document.getElementById('catatan').value
+      };
+
+      let result;
+      if (editingId) {
+        const ternak = ternakData.find(t => t.__backendId === editingId);
+        result = await window.dataSdk.update({ ...ternak, ...formData });
+      } else {
+        result = await window.dataSdk.create(formData);
+      }
+
+      submitButton.disabled = false;
+      submitButton.textContent = originalText;
+
+      if (result.isOk) {
+        isFormVisible = false;
+        editingId = null;
+        showToast(editingId ? 'Data berhasil diupdate!' : 'Data berhasil ditambahkan!');
+      } else {
+        showToast('Gagal menyimpan data. Silakan coba lagi.');
+      }
+    }
+
+    window.editTernak = function(id) {
+      editingId = id;
+      isFormVisible = true;
+      renderApp();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    };
+
+    window.hapusTernak = async function(id) {
+      const kartu = document.querySelector(`[data-id="${id}"]`);
+      const hapusButton = kartu.querySelector('.btn-hapus');
+      
+      if (hapusButton.textContent === 'Hapus') {
+        hapusButton.textContent = 'Yakin Hapus?';
+        hapusButton.style.backgroundColor = '#dc2626';
+        
+        setTimeout(() => {
+          if (hapusButton.textContent === 'Yakin Hapus?') {
+            hapusButton.textContent = 'Hapus';
+            const config = window.elementSdk?.config || defaultConfig;
+            hapusButton.style.backgroundColor = config.warna_tombol_sekunder || defaultConfig.warna_tombol_sekunder;
+          }
+        }, 3000);
+        return;
+      }
+
+      hapusButton.disabled = true;
+      hapusButton.textContent = 'Menghapus...';
+
+      const ternak = ternakData.find(t => t.__backendId === id);
+      const result = await window.dataSdk.delete(ternak);
+
+      if (result.isOk) {
+        showToast('Data berhasil dihapus!');
+      } else {
+        showToast('Gagal menghapus data. Silakan coba lagi.');
+        hapusButton.disabled = false;
+        hapusButton.textContent = 'Hapus';
+      }
+    };
+
+    function showToast(message) {
+      const toast = document.createElement('div');
+      toast.textContent = message;
+      toast.style.cssText = `
+        position: fixed;
+        bottom: 20px;
+        right: 20px;
+        background: #1e293b;
+        color: white;
+        padding: 16px 24px;
+        border-radius: 8px;
+        box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        z-index: 1000;
+        animation: slideIn 0.3s ease-out;
+      `;
+      
+      const style = document.createElement('style');
+      style.textContent = `
+        @keyframes slideIn {
+          from { transform: translateX(400px); opacity: 0; }
+          to { transform: translateX(0); opacity: 1; }
+        }
+      `;
+      document.head.appendChild(style);
+      
+      document.body.appendChild(toast);
+      setTimeout(() => toast.remove(), 3000);
+    }
+
+    async function init() {
+      const initResult = await window.dataSdk.init(dataHandler);
+      if (!initResult.isOk) {
+        console.error("Gagal menginisialisasi Data SDK");
+        return;
+      }
+
+      if (window.elementSdk) {
+        window.elementSdk.init({
+          defaultConfig,
+          onConfigChange,
+          mapToCapabilities: (config) => ({
+            recolorables: [
+              {
+                get: () => config.warna_latar || defaultConfig.warna_latar,
+                set: (value) => {
+                  config.warna_latar = value;
+                  window.elementSdk.setConfig({ warna_latar: value });
+                }
+              },
+              {
+                get: () => config.warna_kartu || defaultConfig.warna_kartu,
+                set: (value) => {
+                  config.warna_kartu = value;
+                  window.elementSdk.setConfig({ warna_kartu: value });
+                }
+              },
+              {
+                get: () => config.warna_teks || defaultConfig.warna_teks,
+                set: (value) => {
+                  config.warna_teks = value;
+                  window.elementSdk.setConfig({ warna_teks: value });
+                }
+              },
+              {
+                get: () => config.warna_tombol_utama || defaultConfig.warna_tombol_utama,
+                set: (value) => {
+                  config.warna_tombol_utama = value;
+                  window.elementSdk.setConfig({ warna_tombol_utama: value });
+                }
+              },
+              {
+                get: () => config.warna_tombol_sekunder || defaultConfig.warna_tombol_sekunder,
+                set: (value) => {
+                  config.warna_tombol_sekunder = value;
+                  window.elementSdk.setConfig({ warna_tombol_sekunder: value });
+                }
+              }
+            ],
+            borderables: [],
+            fontEditable: {
+              get: () => config.font_family || defaultConfig.font_family,
+              set: (value) => {
+                config.font_family = value;
+                window.elementSdk.setConfig({ font_family: value });
+              }
+            },
+            fontSizeable: {
+              get: () => config.ukuran_font || defaultConfig.ukuran_font,
+              set: (value) => {
+                config.ukuran_font = value;
+                window.elementSdk.setConfig({ ukuran_font: value });
+              }
+            }
+          }),
+          mapToEditPanelValues: (config) => new Map([
+            ["judul_aplikasi", config.judul_aplikasi || defaultConfig.judul_aplikasi],
+            ["teks_tombol_tambah", config.teks_tombol_tambah || defaultConfig.teks_tombol_tambah]
+          ])
+        });
+      }
+
+      renderApp();
+    }
+
+    init();
+  </script>
+ <script>(function(){function c(){var b=a.contentDocument||a.contentWindow.document;if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'99845ba6b5df407f',t:'MTc2MjA5NDEyMi4wMDAwMDA='};var a=document.createElement('script');a.nonce='';a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+</html>
